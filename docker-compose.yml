@@ -204,12 +204,10 @@ services:
 
   # User Service
   user-service:
-    build:
-      context: ./services/user-service
-      dockerfile: Dockerfile
+    image: user-service-prod:latest
     container_name: user-service
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
+      NODE_ENV: production
       PORT: 3001
       DB_HOST: user-db
       DB_PORT: 5432
@@ -233,10 +231,6 @@ services:
         condition: service_healthy
     networks:
       - carbon-network
-    volumes:
-      - ./services/user-service:/app
-      - /app/node_modules
-    command: npm run dev
     restart: unless-stopped
 
   # EV Data Service
@@ -521,14 +515,25 @@ services:
     command: uvicorn main:app --host 0.0.0.0 --port 3009 --reload
     restart: unless-stopped
 
-  # API Gateway (Nginx)
+  # API Gateway (Express)
   api-gateway:
-    image: nginx:alpine
+    image: carbon-api-gateway:prod
     container_name: api-gateway
+    environment:
+      PORT: 8000
+      NODE_ENV: production
+      CORS_ORIGIN: http://localhost:5173
+      USER_SERVICE_URL: http://user-service:3001
+      EV_DATA_SERVICE_URL: http://ev-data-service:3002
+      CARBON_CREDIT_SERVICE_URL: http://carbon-credit-service:3003
+      MARKETPLACE_SERVICE_URL: http://marketplace-service:3004
+      PAYMENT_SERVICE_URL: http://payment-service:3005
+      VERIFICATION_SERVICE_URL: http://verification-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3007
+      REPORTING_SERVICE_URL: http://reporting-service:3008
+      AI_SERVICE_URL: http://ai-service:3009
     ports:
-      - "80:80"
-    volumes:
-      - ./api-gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - "8000:8000"
     depends_on:
       - user-service
       - ev-data-service
@@ -538,21 +543,18 @@ services:
       - verification-service
       - notification-service
       - reporting-service
-      - ai-service
     networks:
       - carbon-network
     restart: unless-stopped
 
-  # Frontend (React)
+  # Frontend (React + Vite)
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    image: carbon-frontend:latest
     container_name: frontend
     environment:
-      REACT_APP_API_URL: http://localhost/api
+      VITE_API_URL: http://localhost:8000
     ports:
-      - "3000:80"
+      - "5173:80"
     depends_on:
       - api-gateway
     networks:
